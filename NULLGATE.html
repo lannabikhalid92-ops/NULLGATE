@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NULLGATE</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --bg:       #060810;
+    --bg2:      #0c0f1a;
+    --bg3:      #111520;
+    --panel:    #0a0d18;
+    --border:   #1a2040;
+    --border2:  #2a3060;
+    --accent:   #00f0ff;
+    --accent2:  #ff3060;
+    --accent3:  #a0ff60;
+    --wire-off: #1a2540;
+    --wire-on:  #00f0ff;
+    --text:     #c0d0f0;
+    --text-dim: #4a5880;
+    --gate-bg:  #0d1020;
+    --gate-bd:  #203060;
+    --shadow:   0 0 20px rgba(0,240,255,0.15);
+    --glow:     0 0 30px rgba(0,240,255,0.4);
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-hdr:  'Orbitron', monospace;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    cursor: default;
+  }
+
+  /* ── Scanline overlay ── */
+  body::after {
+    content:'';
+    position:fixed; inset:0; pointer-events:none; z-index:9999;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.18) 2px,
+      rgba(0,0,0,0.18) 4px
+    );
+  }
+
+  /* ── Screens ── */
+  .screen {
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    transition: opacity 0.4s;
+  }
+  .screen.hidden { opacity:0; pointer-events:none; }
+
+  /* ══════════════ MAIN MENU ══════════════ */
+  #screen-menu {
+    background: radial-gradient(ellipse at 50% 40%, #0a1030 0%, var(--bg) 70%);
+  }
+
+  .menu-grid-bg {
+    position:absolute; inset:0; overflow:hidden; pointer-events:none;
+  }
+  .menu-grid-bg svg { width:100%; height:100%; opacity:0.07; }
+
+  .logo-wrap { text-align:center; margin-bottom:48px; position:relative; }
+  .logo-sub {
+    font-family: var(--font-mono);
+    font-size:11px; letter-spacing:6px;
+    color: var(--accent); opacity:0.7;
+    margin-bottom:12px;
+    animation: pulse-text 3s ease-in-out infinite;
+  }
+  .logo {
+    font-family: var(--font-hdr);
+    font-size: clamp(52px,8vw,96px);
+    font-weight:900; letter-spacing:8px;
+    color: transparent;
+    background: linear-gradient(135deg, #00f0ff 0%, #4080ff 40%, #ff3060 100%);
+    -webkit-background-clip:text; background-clip:text;
+    filter: drop-shadow(0 0 30px rgba(0,240,255,0.6));
+    animation: logo-flicker 6s ease-in-out infinite;
+  }
+  .logo-tagline {
+    font-size:12px; letter-spacing:4px;
+    color: var(--text-dim); margin-top:10px;
+  }
+
+  @keyframes logo-flicker {
+    0%,92%,100%{opacity:1} 93%{opacity:.85} 95%{opacity:1} 97%{opacity:.9}
+  }
+  @keyframes pulse-text {
+    0%,100%{opacity:.7} 50%{opacity:1}
+  }
+
+  .menu-buttons { display:flex; flex-direction:column; gap:14px; width:260px; }
+
+  .btn {
+    font-family: var(--font-hdr);
+    font-size:13px; letter-spacing:3px;
+    padding:14px 24px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--text);
+    cursor:pointer;
+    position:relative; overflow:hidden;
+    transition: all 0.2s;
+    text-transform:uppercase;
+  }
+  .btn::before {
+    content:'';
+    position:absolute; left:-100%; top:0;
+    width:100%; height:100%;
+    background: linear-gradient(90deg, transparent, rgba(0,240,255,0.08), transparent);
+    transition: left 0.4s;
+  }
+  .btn:hover::before { left:100%; }
+  .btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 20px rgba(0,240,255,0.2), inset 0 0 20px rgba(0,240,255,0.04);
+  }
+  .btn:active { transform:scale(0.98); }
+  .btn.primary {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 15px rgba(0,240,255,0.15);
+  }
+  .btn.danger { border-color:var(--accent2); color:var(--accent2); }
+  .btn.success { border-color:var(--accent3); color:var(--accent3); }
+  .btn.sm { font-size:11px; padding:9px 16px; letter-spacing:2px; }
+
+  .menu-version {
+    position:absolute; bottom:16px; right:20px;
+    font-size:10px; color:var(--text-dim); letter-spacing:2px;
+  }
+
+  /* ══════════════ LEVEL SELECT ══════════════ */
+  #screen-levels {
+    background: var(--bg);
+    padding:20px;
+    overflow-y:auto;
+  }
+  .levels-header {
+    font-family:var(--font-hdr); font-size:20px; letter-spacing:4px;
+    color:var(--accent); margin-bottom:8px; text-align:center;
+  }
+  .levels-sub { font-size:11px; color:var(--text-dim); letter-spacing:2px; text-align:center; margin-bottom:28px; }
+  .levels-grid {
+    display:grid; grid-template-columns:repeat(5,1fr);
+    gap:10px; max-width:520px; width:100%;
+  }
+  .level-card {
+    aspect-ratio:1; border:1px solid var(--border2);
+    background:var(--bg2);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    cursor:pointer; transition:all 0.2s; position:relative;
+    font-family:var(--font-hdr);
+  }
+  .level-card:hover { border-color:var(--accent); box-shadow:0 0 15px rgba(0,240,255,0.15); }
+  .level-card.locked { opacity:.35; cursor:not-allowed; }
+  .level-card.completed { border-color:var(--accent3); }
+  .level-card.completed::after {
+    content:'✓'; position:absolute; top:4px; right:6px;
+    font-size:10px; color:var(--accent3);
+  }
+  .level-num { font-size:20px; color:var(--text); }
+  .level-diff { font-size:9px; color:var(--text-dim); letter-spacing:1px; margin-top:4px; }
+  .level-card.completed .level-num { color:var(--accent3); }
+
+  /* ══════════════ GAME SCREEN ══════════════ */
+  #screen-game {
+    flex-direction:row; align-items:stretch; padding:0;
+    background: var(--bg);
+  }
+
+  /* HUD top bar */
+  #hud {
+    position:absolute; top:0; left:0; right:0; height:48px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+    display:flex; align-items:center; padding:0 16px; gap:16px; z-index:100;
+  }
+  .hud-title { font-family:var(--font-hdr); font-size:13px; color:var(--accent); letter-spacing:3px; }
+  .hud-level { font-size:11px; color:var(--text-dim); letter-spacing:2px; }
+  .hud-sep { flex:1; }
+  .hud-moves { font-size:11px; color:var(--text-dim); }
+  .hud-moves span { color:var(--text); }
+  #btn-hint { }
+  #btn-reset { }
+  #btn-pause { }
+
+  /* Left sidebar — inputs */
+  #sidebar-left {
+    width:100px; background:var(--panel);
+    border-right:1px solid var(--border);
+    display:flex; flex-direction:column; align-items:center;
+    padding-top:64px; gap:0; overflow:hidden;
+  }
+  .sidebar-label {
+    font-size:9px; letter-spacing:2px; color:var(--text-dim);
+    margin-bottom:12px;
+  }
+
+  /* Right sidebar — output + info */
+  #sidebar-right {
+    width:130px; background:var(--panel);
+    border-left:1px solid var(--border);
+    display:flex; flex-direction:column; align-items:center;
+    padding-top:64px; gap:16px;
+  }
+
+  /* Canvas area */
+  #canvas-wrap {
+    flex:1; position:relative; margin-top:48px; overflow:hidden;
+  }
+  #game-canvas {
+    display:block; width:100%; height:100%;
+  }
+
+  /* Input toggles */
+  .input-pin {
+    width:64px; height:64px;
+    border:2px solid var(--border2);
+    background:var(--gate-bg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    cursor:pointer; margin-bottom:12px;
+    transition:all 0.15s; position:relative;
+    user-select:none;
+  }
+  .input-pin:hover { border-color:var(--accent); }
+  .input-pin .pin-label {
+    font-family:var(--font-hdr); font-size:14px; color:var(--text-dim);
+  }
+  .input-pin .pin-val {
+    font-family:var(--font-hdr); font-size:22px; font-weight:700;
+    color:var(--wire-off); transition:color 0.15s;
+  }
+  .input-pin.on { border-color:var(--wire-on); box-shadow:0 0 12px rgba(0,240,255,0.3); }
+  .input-pin.on .pin-val { color:var(--wire-on); }
+  .input-pin .pin-dot {
+    width:8px; height:8px; border-radius:50%;
+    background:var(--wire-off); margin-top:4px;
+    transition:background 0.15s, box-shadow 0.15s;
+  }
+  .input-pin.on .pin-dot { background:var(--wire-on); box-shadow:0 0 8px var(--wire-on); }
+
+  /* Output display */
+  .output-display {
+    width:80px; height:80px;
+    border:2px solid var(--border2);
+    background:var(--gate-bg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    position:relative;
+  }
+  .output-display .out-label { font-size:9px; color:var(--text-dim); letter-spacing:2px; margin-bottom:4px; }
+  .output-display .out-val {
+    font-family:var(--font-hdr); font-size:28px; font-weight:700;
+    color:var(--wire-off); transition:all 0.2s;
+  }
+  .output-display.on { border-color:var(--wire-on); box-shadow:0 0 20px rgba(0,240,255,0.3); }
+  .output-display.on .out-val { color:var(--wire-on); text-shadow:0 0 10px var(--wire-on); }
+  .output-display.off-needed { border-color: var(--accent2); }
+  .output-display.off-needed .out-val { color: var(--accent2); }
+
+  .target-display {
+    width:80px;
+    border:1px solid var(--border);
+    background:var(--bg3);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:8px;
+  }
+  .target-display .tgt-label { font-size:9px; color:var(--text-dim); letter-spacing:2px; margin-bottom:4px; }
+  .target-display .tgt-val {
+    font-family:var(--font-hdr); font-size:22px; color:var(--accent3);
+  }
+
+  /* Truth table mini */
+  .truth-wrap { width:100%; padding:8px; }
+  .truth-title { font-size:9px; color:var(--text-dim); letter-spacing:1px; margin-bottom:6px; text-align:center; }
+  .truth-table { width:100%; border-collapse:collapse; font-size:10px; }
+  .truth-table th { color:var(--text-dim); padding:2px 4px; text-align:center; border-bottom:1px solid var(--border); }
+  .truth-table td { color:var(--text); padding:2px 4px; text-align:center; }
+  .truth-table tr.active-row td { color:var(--accent); background:rgba(0,240,255,0.06); }
+
+  /* Level complete overlay */
+  #overlay-complete {
+    position:absolute; inset:0; z-index:200;
+    background:rgba(6,8,16,0.92);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    backdrop-filter:blur(4px);
+    opacity:0; pointer-events:none; transition:opacity 0.4s;
+  }
+  #overlay-complete.visible { opacity:1; pointer-events:all; }
+  .complete-title {
+    font-family:var(--font-hdr); font-size:36px; font-weight:900;
+    color:var(--accent3); letter-spacing:6px; margin-bottom:8px;
+    text-shadow:0 0 30px rgba(160,255,96,0.6);
+    animation: complete-pulse 1s ease-in-out infinite;
+  }
+  @keyframes complete-pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.04)} }
+  .complete-sub { font-size:12px; color:var(--text-dim); letter-spacing:3px; margin-bottom:32px; }
+  .complete-moves { font-size:14px; color:var(--text); margin-bottom:28px; }
+  .complete-buttons { display:flex; gap:12px; }
+
+  /* Pause overlay */
+  #overlay-pause {
+    position:absolute; inset:0; z-index:200;
+    background:rgba(6,8,16,0.92);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    backdrop-filter:blur(4px);
+    opacity:0; pointer-events:none; transition:opacity 0.3s;
+  }
+  #overlay-pause.visible { opacity:1; pointer-events:all; }
+  .pause-title {
+    font-family:var(--font-hdr); font-size:28px; letter-spacing:6px;
+    color:var(--accent); margin-bottom:32px;
+  }
+  .pause-buttons { display:flex; flex-direction:column; gap:12px; width:220px; }
+
+  /* Settings screen */
+  #screen-settings {
+    background: var(--bg);
+    padding:40px 20px;
+  }
+  .settings-title {
+    font-family:var(--font-hdr); font-size:20px; letter-spacing:4px;
+    color:var(--accent); margin-bottom:32px;
+  }
+  .settings-form { display:flex; flex-direction:column; gap:18px; width:320px; }
+  .setting-row {
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--border); padding-bottom:14px;
+  }
+  .setting-label { font-size:12px; letter-spacing:2px; color:var(--text); }
+  .setting-sub { font-size:10px; color:var(--text-dim); margin-top:2px; }
+
+  /* Toggle switch */
+  .toggle { position:relative; width:44px; height:24px; }
+  .toggle input { opacity:0; width:0; height:0; }
+  .toggle-slider {
+    position:absolute; inset:0; cursor:pointer;
+    background:var(--bg3); border:1px solid var(--border2);
+    transition:0.2s;
+  }
+  .toggle-slider::before {
+    content:''; position:absolute;
+    height:16px; width:16px; left:3px; bottom:3px;
+    background:var(--text-dim); transition:0.2s;
+  }
+  input:checked + .toggle-slider { background:rgba(0,240,255,0.1); border-color:var(--accent); }
+  input:checked + .toggle-slider::before { transform:translateX(20px); background:var(--accent); }
+
+  /* Range slider */
+  .range-wrap { display:flex; align-items:center; gap:8px; }
+  input[type=range] {
+    -webkit-appearance:none; width:100px; height:4px;
+    background:var(--border2); outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance:none; width:14px; height:14px;
+    background:var(--accent); cursor:pointer;
+    box-shadow:0 0 6px var(--accent);
+  }
+  .range-val { font-size:11px; color:var(--accent); width:30px; text-align:right; }
+
+  /* How-to screen */
+  #screen-howto { background:var(--bg); padding:24px; overflow-y:auto; }
+  .howto-title { font-family:var(--font-hdr); font-size:20px; letter-spacing:4px; color:var(--accent); margin-bottom:24px; text-align:center; }
+  .howto-section { max-width:480px; width:100%; margin-bottom:20px; }
+  .howto-section h3 { font-family:var(--font-hdr); font-size:12px; letter-spacing:3px; color:var(--accent2); margin-bottom:10px; }
+  .howto-section p, .howto-section li { font-size:12px; color:var(--text); line-height:1.8; }
+  .howto-section ul { padding-left:16px; }
+  .gate-ref { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .gate-pill {
+    border:1px solid var(--border2); padding:4px 10px;
+    font-size:11px; letter-spacing:1px;
+  }
+  .gate-pill.and { border-color:#4080ff; color:#4080ff; }
+  .gate-pill.or  { border-color:#c060ff; color:#c060ff; }
+  .gate-pill.not { border-color:#ff8030; color:#ff8030; }
+  .gate-pill.xor { border-color:#ff3060; color:#ff3060; }
+  .gate-pill.nand{ border-color:#40e0a0; color:#40e0a0; }
+  .gate-pill.nor { border-color:#e0c040; color:#e0c040; }
+
+  /* Tooltip */
+  .tooltip {
+    position:absolute; z-index:500;
+    background:var(--panel); border:1px solid var(--accent);
+    padding:6px 10px; font-size:10px; letter-spacing:1px;
+    color:var(--accent); pointer-events:none;
+    box-shadow:0 0 12px rgba(0,240,255,0.2);
+    white-space:nowrap;
+  }
+
+  /* Hint flash */
+  #hint-banner {
+    position:absolute; bottom:16px; left:50%; transform:translateX(-50%);
+    background:var(--panel); border:1px solid var(--accent2);
+    padding:8px 20px; font-size:11px; color:var(--accent2); letter-spacing:2px;
+    z-index:300; opacity:0; transition:opacity 0.3s;
+    pointer-events:none;
+  }
+  #hint-banner.visible { opacity:1; }
+
+  /* Win screen (all levels done) */
+  #screen-win {
+    background: radial-gradient(ellipse at 50% 50%, #0a2010 0%, var(--bg) 70%);
+  }
+  .win-title {
+    font-family:var(--font-hdr); font-size:clamp(32px,5vw,56px); font-weight:900;
+    letter-spacing:6px; color:var(--accent3);
+    text-shadow:0 0 40px rgba(160,255,96,0.6);
+    margin-bottom:12px;
+    animation:complete-pulse 1.5s ease-in-out infinite;
+  }
+  .win-sub { font-size:13px; letter-spacing:3px; color:var(--text-dim); margin-bottom:8px; }
+  .win-score { font-size:18px; color:var(--accent); margin-bottom:32px; }
+
+  /* Particles canvas */
+  #particles { position:fixed; inset:0; pointer-events:none; z-index:50; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border2); }
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+
+<!-- ══════ MAIN MENU ══════ -->
+<div id="screen-menu" class="screen">
+  <div class="menu-grid-bg">
+    <svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#00f0ff" stroke-width="0.5"/>
+        </pattern>
+      </defs>
+      <rect width="800" height="600" fill="url(#grid)"/>
+    </svg>
+  </div>
+  <div class="logo-wrap">
+    <div class="logo-sub">// SIGNAL INTEGRITY REQUIRED</div>
+    <div class="logo">NULLGATE</div>
+    <div class="logo-tagline">BOOLEAN LOGIC PUZZLES</div>
+  </div>
+  <div class="menu-buttons">
+    <button class="btn primary" id="btn-continue" style="display:none">CONTINUE</button>
+    <button class="btn primary" id="btn-newgame">NEW GAME</button>
+    <button class="btn" id="btn-levels-menu">LEVEL SELECT</button>
+    <button class="btn" id="btn-howto">HOW TO PLAY</button>
+    <button class="btn" id="btn-settings-menu">SETTINGS</button>
+  </div>
+  <div class="menu-version">v1.0 // NULLGATE</div>
+</div>
+
+<!-- ══════ LEVEL SELECT ══════ -->
+<div id="screen-levels" class="screen hidden">
+  <div class="levels-header">SELECT LEVEL</div>
+  <div class="levels-sub">// CHOOSE YOUR CIRCUIT</div>
+  <div class="levels-grid" id="levels-grid"></div>
+  <br>
+  <button class="btn sm" id="btn-back-levels">← BACK</button>
+</div>
+
+<!-- ══════ GAME ══════ -->
+<div id="screen-game" class="screen hidden">
+  <!-- HUD -->
+  <div id="hud">
+    <span class="hud-title">NULLGATE</span>
+    <span class="hud-level" id="hud-level">LVL 01</span>
+    <span class="hud-sep"></span>
+    <span class="hud-moves">MOVES: <span id="hud-moves-val">0</span></span>
+    <button class="btn sm" id="btn-hint">HINT</button>
+    <button class="btn sm" id="btn-reset">RESET</button>
+    <button class="btn sm" id="btn-pause">PAUSE</button>
+  </div>
+
+  <!-- Left: Inputs -->
+  <div id="sidebar-left">
+    <div class="sidebar-label">INPUTS</div>
+    <div id="input-pins"></div>
+  </div>
+
+  <!-- Canvas -->
+  <div id="canvas-wrap">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Overlays inside game -->
+    <div id="overlay-complete">
+      <div class="complete-title">SOLVED</div>
+      <div class="complete-sub">// CIRCUIT VERIFIED</div>
+      <div class="complete-moves" id="complete-moves-txt"></div>
+      <div class="complete-buttons">
+        <button class="btn sm success" id="btn-next-level">NEXT LEVEL →</button>
+        <button class="btn sm" id="btn-back-complete">LEVEL SELECT</button>
+      </div>
+    </div>
+
+    <div id="overlay-pause">
+      <div class="pause-title">// PAUSED</div>
+      <div class="pause-buttons">
+        <button class="btn" id="btn-resume">RESUME</button>
+        <button class="btn" id="btn-settings-game">SETTINGS</button>
+        <button class="btn danger" id="btn-menu-pause">MAIN MENU</button>
+      </div>
+    </div>
+
+    <div id="hint-banner">HINT USED — WIRES HIGHLIGHTED</div>
+  </div>
+
+  <!-- Right: Output + Truth table -->
+  <div id="sidebar-right">
+    <div class="sidebar-label">OUTPUT</div>
+    <div class="output-display" id="output-display">
+      <div class="out-label">ACTUAL</div>
+      <div class="out-val" id="output-val">0</div>
+    </div>
+    <div class="target-display">
+      <div class="tgt-label">TARGET</div>
+      <div class="tgt-val" id="target-val">1</div>
+    </div>
+    <div class="truth-wrap" id="truth-wrap"></div>
+  </div>
+</div>
+
+<!-- ══════ SETTINGS ══════ -->
+<div id="screen-settings" class="screen hidden">
+  <div class="settings-title">SETTINGS</div>
+  <div class="settings-form">
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">SOUND FX</div>
+        <div class="setting-sub">Toggle sound effects</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="set-sfx" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">MUSIC</div>
+        <div class="setting-sub">Ambient background tone</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="set-music" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">MASTER VOLUME</div>
+      </div>
+      <div class="range-wrap">
+        <input type="range" id="set-volume" min="0" max="100" value="70">
+        <span class="range-val" id="vol-label">70</span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">SCANLINES</div>
+        <div class="setting-sub">CRT visual effect</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="set-scanlines" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">ANIMATIONS</div>
+        <div class="setting-sub">Wire pulse animations</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="set-anim" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <button class="btn sm" id="btn-back-settings" style="margin-top:12px">← BACK</button>
+    <button class="btn sm danger" id="btn-reset-progress">RESET PROGRESS</button>
+  </div>
+</div>
+
+<!-- ══════ HOW TO PLAY ══════ -->
+<div id="screen-howto" class="screen hidden">
+  <div class="howto-title">HOW TO PLAY</div>
+  <div class="howto-section">
+    <h3>OBJECTIVE</h3>
+    <p>Connect inputs through logic gates so the final output matches the target value (0 or 1). Click gates to rotate / change type. Click wire nodes to toggle connections.</p>
+  </div>
+  <div class="howto-section">
+    <h3>CONTROLS</h3>
+    <ul>
+      <li>Click an INPUT toggle to flip it between 0 and 1</li>
+      <li>Click a WIRE NODE on a gate to connect/disconnect it</li>
+      <li>Right-click a gate to cycle through gate types</li>
+      <li>Press R to reset the level</li>
+      <li>Press P or ESC to pause</li>
+      <li>Press H for a hint</li>
+    </ul>
+  </div>
+  <div class="howto-section">
+    <h3>LOGIC GATES</h3>
+    <div class="gate-ref">
+      <div class="gate-pill and">AND — both inputs must be 1</div>
+      <div class="gate-pill or">OR — at least one input is 1</div>
+      <div class="gate-pill not">NOT — inverts the input</div>
+      <div class="gate-pill xor">XOR — inputs must differ</div>
+      <div class="gate-pill nand">NAND — inverse of AND</div>
+      <div class="gate-pill nor">NOR — inverse of OR</div>
+    </div>
+  </div>
+  <div class="howto-section">
+    <h3>WIRING</h3>
+    <p>Click the output port of one gate, then click the input port of another to connect them. Click an existing connection to remove it.</p>
+  </div>
+  <br>
+  <button class="btn sm" id="btn-back-howto">← BACK</button>
+</div>
+
+<!-- ══════ WIN SCREEN ══════ -->
+<div id="screen-win" class="screen hidden">
+  <div class="win-title">ALL CIRCUITS<br>CLEARED</div>
+  <div class="win-sub">// SYSTEM INTEGRITY: 100%</div>
+  <div class="win-score" id="win-score"></div>
+  <button class="btn primary" id="btn-win-menu">MAIN MENU</button>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   NULLGATE — Complete Logic Gate Puzzle Game
+   Pure HTML5/CSS/JS, no dependencies
+   ══════════════════════════════════════════════════════ */
+
+// ────────────────────────────────────────
+// 1. AUDIO ENGINE (Web Audio API)
+// ────────────────────────────────────────
+const Audio = (() => {
+  let ctx = null;
+  let masterGain = null;
+  let musicOsc = null, musicGain = null;
+  let musicStarted = false;
+
+  function init() {
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = ctx.createGain();
+    masterGain.gain.value = Settings.get('volume') / 100;
+    masterGain.connect(ctx.destination);
+  }
+
+  function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
+
+  function playTone(freq, type, dur, vol=0.3, fadeOut=true) {
+    if (!ctx || !Settings.get('sfx')) return;
+    resume();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    g.gain.value = vol;
+    if (fadeOut) g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  }
+
+  function playClick()   { playTone(440, 'square', 0.06, 0.15); }
+  function playToggle()  { playTone(330, 'square', 0.08, 0.2); }
+  function playConnect() { playTone(660, 'sine',   0.12, 0.25); }
+  function playDisconnect() { playTone(220, 'sine', 0.1, 0.2); }
+  function playSolve() {
+    [523,659,784,1047].forEach((f,i) => setTimeout(()=>playTone(f,'sine',0.3,0.3), i*80));
+  }
+  function playWrong()   { playTone(110, 'sawtooth', 0.15, 0.2); }
+  function playChange()  { playTone(550, 'triangle', 0.08, 0.18); }
+  function playNav()     { playTone(392, 'sine', 0.07, 0.12); }
+
+  function startMusic() {
+    if (!ctx || !Settings.get('music') || musicStarted) return;
+    resume();
+    musicStarted = true;
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0.04;
+    musicGain.connect(masterGain);
+
+    // Ambient drone with subtle beat
+    const notes = [55, 82.4, 110, 73.4];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.1 + i * 0.05;
+      lfoGain.gain.value = 2;
+      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+      osc.connect(musicGain);
+      osc.start();
+    });
+  }
+
+  function stopMusic() {
+    if (!musicGain) return;
+    musicGain.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
+    musicStarted = false;
+  }
+
+  function setVolume(v) {
+    if (!masterGain) return;
+    masterGain.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.1);
+  }
+
+  function updateMusic() {
+    if (!ctx) return;
+    if (Settings.get('music') && !musicStarted) startMusic();
+    else if (!Settings.get('music') && musicStarted) stopMusic();
+  }
+
+  return { init, playClick, playToggle, playConnect, playDisconnect,
+           playSolve, playWrong, playChange, playNav, startMusic, stopMusic,
+           setVolume, updateMusic, resume };
+})();
+
+
+// ────────────────────────────────────────
+// 2. SETTINGS
+// ────────────────────────────────────────
+const Settings = (() => {
+  const defaults = { sfx:true, music:true, volume:70, scanlines:true, anim:true };
+  let data = {};
+
+  function load() {
+    try { data = Object.assign({}, defaults, JSON.parse(localStorage.getItem('ng_settings') || '{}')); }
+    catch { data = Object.assign({}, defaults); }
+    apply();
+  }
+
+  function save() { localStorage.setItem('ng_settings', JSON.stringify(data)); }
+
+  function get(k) { return data[k]; }
+  function set(k,v) { data[k]=v; save(); apply(); }
+
+  function apply() {
+    document.body.style.setProperty('--scanline-opacity', data.scanlines ? '0.18' : '0');
+    // Scanlines controlled via CSS; we toggle body class
+    document.body.classList.toggle('no-scanlines', !data.scanlines);
+    Audio.setVolume(data.volume);
+  }
+
+  return { load, get, set };
+})();
+
+
+// ────────────────────────────────────────
+// 3. SAVE / PROGRESS
+// ────────────────────────────────────────
+const Progress = (() => {
+  let data = {};
+
+  function load() {
+    try { data = JSON.parse(localStorage.getItem('ng_progress') || '{}'); }
+    catch { data = {}; }
+  }
+
+  function save() { localStorage.setItem('ng_progress', JSON.stringify(data)); }
+
+  function isCompleted(lvl) { return !!data['lvl_'+lvl]; }
+  function getMoves(lvl) { return data['moves_'+lvl] || null; }
+
+  function complete(lvl, moves) {
+    data['lvl_'+lvl] = true;
+    if (!data['moves_'+lvl] || moves < data['moves_'+lvl]) data['moves_'+lvl] = moves;
+    save();
+  }
+
+  function isUnlocked(lvl) {
+    if (lvl === 1) return true;
+    return isCompleted(lvl - 1);
+  }
+
+  function highestUnlocked() {
+    for (let i = 20; i >= 1; i--) if (isUnlocked(i)) return i;
+    return 1;
+  }
+
+  function totalCompleted() {
+    let n = 0;
+    for (let i=1;i<=20;i++) if (isCompleted(i)) n++;
+    return n;
+  }
+
+  function reset() { data = {}; save(); }
+
+  return { load, isCompleted, getMoves, complete, isUnlocked, highestUnlocked, totalCompleted, reset };
+})();
+
+
+// ────────────────────────────────────────
+// 4. LEVEL DEFINITIONS (20 levels)
+// ────────────────────────────────────────
+/*
+  Level format:
+  {
+    id: number,
+    title: string,
+    inputs: number,          // 2–4 inputs (A,B,C,D)
+    target: 0|1,             // desired output
+    gates: [                 // gate nodes in circuit
+      { id:'g1', type:'AND'|'OR'|'NOT'|'XOR'|'NAND'|'NOR', x:0..1, y:0..1 }
+    ],
+    // Wire solution (used for hint + win-check)
+    // connections: [{from:'A'|'B'|...|'g1', to:'g2', toPort:0|1}, ...]
+    // Player must create exactly these connections to solve.
+    // We store solution separately; player builds their own wiring.
+    solution: [{from, to, toPort}],
+    // available gate types player can change gates to:
+    allowedTypes: ['AND','OR','NOT','XOR','NAND','NOR'],
+    // gates are FIXED in position; player changes their TYPE and WIRES them
+    hint: string
+  }
+
+  GAME MECHANIC:
+  - Gates are laid out on a grid, fixed positions.
+  - Each gate has input ports (left) and one output port (right).
+  - Player clicks output port of source → clicks input port of dest to wire.
+  - Player can right-click a gate to cycle its type.
+  - Evaluation is real-time.
+  - Level is solved when output node value === target.
+*/
+
+const GATE_TYPES = ['AND','OR','NOT','XOR','NAND','NOR'];
+const GATE_COLORS = {
+  AND:'#4080ff', OR:'#c060ff', NOT:'#ff8030',
+  XOR:'#ff3060', NAND:'#40e0a0', NOR:'#e0c040'
+};
+
+// Evaluate a single gate
+function evalGate(type, a, b) {
+  switch(type) {
+    case 'AND':  return (a & b) & 1;
+    case 'OR':   return (a | b) & 1;
+    case 'NOT':  return a ^ 1;
+    case 'XOR':  return (a ^ b) & 1;
+    case 'NAND': return ((a & b) ^ 1) & 1;
+    case 'NOR':  return ((a | b) ^ 1) & 1;
+    default:     return 0;
+  }
+}
+
+/*
+  Each level: inputs (A,B,...), gates with positions, and the SOLUTION
+  connections + gate types. Player must figure out the wiring.
+  
+  Position units: 0.0–1.0 relative to canvas (mapped at render time).
+  
+  toPort: 0 = first input, 1 = second input
+  NOT gates only use port 0.
+*/
+
+const LEVELS = [
+  // ── TIER 1: Single gate intro ────────────────────────────────────────
+  {
+    id:1, title:'FIRST CONTACT', inputs:2, target:1,
+    gates:[{id:'g1',type:'AND',x:.5,y:.5}],
+    solution:[{from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1}],
+    allowedTypes:['AND','OR'],
+    hint:'Wire both inputs into the AND gate. Both must be 1.'
+  },
+  {
+    id:2, title:'BINARY DAWN', inputs:2, target:1,
+    gates:[{id:'g1',type:'OR',x:.5,y:.5}],
+    solution:[{from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1}],
+    allowedTypes:['AND','OR','XOR'],
+    hint:'Only one input needs to be 1 for OR to output 1.'
+  },
+  {
+    id:3, title:'INVERSION', inputs:1, target:1,
+    gates:[{id:'g1',type:'NOT',x:.5,y:.5}],
+    solution:[{from:'A',to:'g1',toPort:0}],
+    allowedTypes:['NOT'],
+    hint:'NOT gate flips the input. Wire A in, get the opposite out.'
+  },
+  {
+    id:4, title:'EXCLUSION', inputs:2, target:1,
+    gates:[{id:'g1',type:'XOR',x:.5,y:.5}],
+    solution:[{from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1}],
+    allowedTypes:['AND','OR','XOR','NAND'],
+    hint:'XOR outputs 1 only when inputs DIFFER.'
+  },
+  // ── TIER 2: Two gates ────────────────────────────────────────────────
+  {
+    id:5, title:'DOUBLE LAYER', inputs:2, target:1,
+    gates:[
+      {id:'g1',type:'NOT',x:.33,y:.35},
+      {id:'g2',type:'AND',x:.66,y:.55}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},
+      {from:'g1',to:'g2',toPort:0},
+      {from:'B',to:'g2',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','XOR'],
+    hint:'Invert A first, then AND with B.'
+  },
+  {
+    id:6, title:'NAND LOGIC', inputs:2, target:0,
+    gates:[
+      {id:'g1',type:'NAND',x:.4,y:.4},
+      {id:'g2',type:'NOT',x:.7,y:.6}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},
+      {from:'B',to:'g1',toPort:1},
+      {from:'g1',to:'g2',toPort:0}
+    ],
+    allowedTypes:['AND','OR','NOT','NAND','NOR'],
+    hint:'NAND both inputs, then invert — that\'s AND!'
+  },
+  {
+    id:7, title:'PARALLEL', inputs:3, target:1,
+    gates:[
+      {id:'g1',type:'OR',x:.35,y:.28},
+      {id:'g2',type:'AND',x:.35,y:.72},
+      {id:'g3',type:'OR',x:.68,y:.5}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'B',to:'g2',toPort:0},{from:'C',to:'g2',toPort:1},
+      {from:'g1',to:'g3',toPort:0},{from:'g2',to:'g3',toPort:1}
+    ],
+    allowedTypes:['AND','OR','XOR'],
+    hint:'OR(A,B) combined with AND(B,C) using a final OR gate.'
+  },
+  {
+    id:8, title:'NOR GATE', inputs:2, target:0,
+    gates:[
+      {id:'g1',type:'NOR',x:.4,y:.4},
+      {id:'g2',type:'OR',x:.7,y:.6}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'g1',to:'g2',toPort:0},{from:'B',to:'g2',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','NOR'],
+    hint:'NOR(A,B) then OR the result with B to get 0.'
+  },
+  // ── TIER 3: Three gates ───────────────────────────────────────────────
+  {
+    id:9, title:'HALF ADDER', inputs:2, target:1,
+    gates:[
+      {id:'g1',type:'XOR',x:.35,y:.35},
+      {id:'g2',type:'AND',x:.35,y:.65},
+      {id:'g3',type:'OR',x:.68,y:.5}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'A',to:'g2',toPort:0},{from:'B',to:'g2',toPort:1},
+      {from:'g1',to:'g3',toPort:0},{from:'g2',to:'g3',toPort:1}
+    ],
+    allowedTypes:['AND','OR','XOR'],
+    hint:'Classic half-adder: XOR and AND in parallel, OR the results.'
+  },
+  {
+    id:10, title:'INVERT CHAIN', inputs:2, target:0,
+    gates:[
+      {id:'g1',type:'NOT',x:.25,y:.4},
+      {id:'g2',type:'NOT',x:.25,y:.65},
+      {id:'g3',type:'AND',x:.62,y:.52}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},
+      {from:'B',to:'g2',toPort:0},
+      {from:'g1',to:'g3',toPort:0},
+      {from:'g2',to:'g3',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT'],
+    hint:'Invert both inputs, AND the results. That\'s NOR behavior.'
+  },
+  // ── TIER 4: Complex circuits ──────────────────────────────────────────
+  {
+    id:11, title:'DECODER', inputs:3, target:1,
+    gates:[
+      {id:'g1',type:'NOT',x:.2,y:.3},
+      {id:'g2',type:'AND',x:.45,y:.25},
+      {id:'g3',type:'AND',x:.45,y:.55},
+      {id:'g4',type:'OR',x:.72,y:.45}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},
+      {from:'g1',to:'g2',toPort:0},{from:'B',to:'g2',toPort:1},
+      {from:'B',to:'g3',toPort:0},{from:'C',to:'g3',toPort:1},
+      {from:'g2',to:'g4',toPort:0},{from:'g3',to:'g4',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','XOR'],
+    hint:'NOT(A) AND B in one branch; B AND C in another; OR the results.'
+  },
+  {
+    id:12, title:'MUX-2', inputs:3, target:1,
+    gates:[
+      {id:'g1',type:'NOT',x:.18,y:.3},
+      {id:'g2',type:'AND',x:.42,y:.22},
+      {id:'g3',type:'AND',x:.42,y:.62},
+      {id:'g4',type:'OR',x:.70,y:.44}
+    ],
+    // 2-to-1 MUX: out = (A AND NOT(C)) OR (B AND C)
+    solution:[
+      {from:'C',to:'g1',toPort:0},
+      {from:'A',to:'g2',toPort:0},{from:'g1',to:'g2',toPort:1},
+      {from:'B',to:'g3',toPort:0},{from:'C',to:'g3',toPort:1},
+      {from:'g2',to:'g4',toPort:0},{from:'g3',to:'g4',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','XOR','NAND'],
+    hint:'2-to-1 MUX: C selects between A and B.'
+  },
+  {
+    id:13, title:'FEEDBACK', inputs:2, target:0,
+    gates:[
+      {id:'g1',type:'NAND',x:.3,y:.35},
+      {id:'g2',type:'NAND',x:.3,y:.65},
+      {id:'g3',type:'AND',x:.65,y:.5}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'A',to:'g2',toPort:0},{from:'B',to:'g2',toPort:1},
+      {from:'g1',to:'g3',toPort:0},{from:'g2',to:'g3',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','NAND','NOR'],
+    hint:'Two NAND gates in parallel, AND their outputs.'
+  },
+  {
+    id:14, title:'XNOR GATE', inputs:2, target:1,
+    gates:[
+      {id:'g1',type:'XOR',x:.3,y:.5},
+      {id:'g2',type:'NOT',x:.62,y:.5}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'g1',to:'g2',toPort:0}
+    ],
+    allowedTypes:['XOR','NOT','AND','OR'],
+    hint:'XNOR = NOT(XOR). Wire XOR then invert.'
+  },
+  {
+    id:15, title:'FOUR INPUTS', inputs:4, target:1,
+    gates:[
+      {id:'g1',type:'AND',x:.3,y:.22},
+      {id:'g2',type:'OR',x:.3,y:.5},
+      {id:'g3',type:'NOT',x:.3,y:.78},
+      {id:'g4',type:'OR',x:.65,y:.42}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'B',to:'g2',toPort:0},{from:'C',to:'g2',toPort:1},
+      {from:'D',to:'g3',toPort:0},
+      {from:'g1',to:'g4',toPort:0},{from:'g3',to:'g4',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','XOR','NAND'],
+    hint:'AND(A,B) and NOT(D), then OR the result of the first with NOT(D).'
+  },
+  // ── TIER 5: Expert ────────────────────────────────────────────────────
+  {
+    id:16, title:'CARRY BIT', inputs:3, target:1,
+    gates:[
+      {id:'g1',type:'AND',x:.22,y:.25},
+      {id:'g2',type:'AND',x:.22,y:.5},
+      {id:'g3',type:'AND',x:.22,y:.75},
+      {id:'g4',type:'OR',x:.55,y:.38},
+      {id:'g5',type:'OR',x:.55,y:.65},
+      {id:'g6',type:'OR',x:.80,y:.52}
+    ],
+    // Full adder carry: AB + BC + AC
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'B',to:'g2',toPort:0},{from:'C',to:'g2',toPort:1},
+      {from:'A',to:'g3',toPort:0},{from:'C',to:'g3',toPort:1},
+      {from:'g1',to:'g4',toPort:0},{from:'g2',to:'g4',toPort:1},
+      {from:'g3',to:'g5',toPort:0},{from:'g4',to:'g5',toPort:1},
+      {from:'g5',to:'g6',toPort:0},{from:'g4',to:'g6',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','XOR'],
+    hint:'Full adder carry = (A AND B) OR (B AND C) OR (A AND C).'
+  },
+  {
+    id:17, title:'PRIORITY', inputs:3, target:0,
+    gates:[
+      {id:'g1',type:'NOT',x:.18,y:.3},
+      {id:'g2',type:'NOR',x:.18,y:.6},
+      {id:'g3',type:'AND',x:.45,y:.2},
+      {id:'g4',type:'OR',x:.45,y:.55},
+      {id:'g5',type:'NAND',x:.75,y:.4}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},
+      {from:'B',to:'g2',toPort:0},{from:'C',to:'g2',toPort:1},
+      {from:'g1',to:'g3',toPort:0},{from:'B',to:'g3',toPort:1},
+      {from:'g2',to:'g4',toPort:0},{from:'g3',to:'g4',toPort:1},
+      {from:'g4',to:'g5',toPort:0},{from:'A',to:'g5',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','NAND','NOR','XOR'],
+    hint:'Complex priority encoder logic. Work layer by layer.'
+  },
+  {
+    id:18, title:'MAJORITY', inputs:3, target:1,
+    gates:[
+      {id:'g1',type:'AND',x:.25,y:.2},
+      {id:'g2',type:'AND',x:.25,y:.5},
+      {id:'g3',type:'AND',x:.25,y:.8},
+      {id:'g4',type:'OR',x:.58,y:.35},
+      {id:'g5',type:'OR',x:.58,y:.65},
+      {id:'g6',type:'OR',x:.82,y:.5}
+    ],
+    // Majority: output 1 if at least 2 of 3 inputs are 1
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'A',to:'g2',toPort:0},{from:'C',to:'g2',toPort:1},
+      {from:'B',to:'g3',toPort:0},{from:'C',to:'g3',toPort:1},
+      {from:'g1',to:'g4',toPort:0},{from:'g2',to:'g4',toPort:1},
+      {from:'g3',to:'g5',toPort:0},{from:'g4',to:'g5',toPort:1},
+      {from:'g5',to:'g6',toPort:0},{from:'g4',to:'g6',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','XOR','NAND'],
+    hint:'Majority function: 1 if at least 2 inputs are 1. AND every pair, OR all results.'
+  },
+  {
+    id:19, title:'PARITY', inputs:4, target:1,
+    gates:[
+      {id:'g1',type:'XOR',x:.22,y:.3},
+      {id:'g2',type:'XOR',x:.22,y:.7},
+      {id:'g3',type:'XNOR',x:.55,y:.28},
+      {id:'g4',type:'XOR',x:.55,y:.7},
+      {id:'g5',type:'XOR',x:.80,y:.5}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},{from:'B',to:'g1',toPort:1},
+      {from:'C',to:'g2',toPort:0},{from:'D',to:'g2',toPort:1},
+      {from:'g1',to:'g3',toPort:0},{from:'B',to:'g3',toPort:1},
+      {from:'g2',to:'g4',toPort:0},{from:'C',to:'g4',toPort:1},
+      {from:'g3',to:'g5',toPort:0},{from:'g4',to:'g5',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','XOR','NAND','NOR'],
+    hint:'Parity of 4 bits. Chain XOR gates across all inputs.'
+  },
+  {
+    id:20, title:'FINAL CIRCUIT', inputs:4, target:1,
+    gates:[
+      {id:'g1',type:'NOT',x:.15,y:.2},
+      {id:'g2',type:'NAND',x:.15,y:.5},
+      {id:'g3',type:'NOR',x:.15,y:.8},
+      {id:'g4',type:'XOR',x:.4,y:.28},
+      {id:'g5',type:'AND',x:.4,y:.6},
+      {id:'g6',type:'OR',x:.65,y:.38},
+      {id:'g7',type:'NAND',x:.65,y:.68},
+      {id:'g8',type:'AND',x:.88,y:.52}
+    ],
+    solution:[
+      {from:'A',to:'g1',toPort:0},
+      {from:'B',to:'g2',toPort:0},{from:'C',to:'g2',toPort:1},
+      {from:'C',to:'g3',toPort:0},{from:'D',to:'g3',toPort:1},
+      {from:'g1',to:'g4',toPort:0},{from:'g2',to:'g4',toPort:1},
+      {from:'g2',to:'g5',toPort:0},{from:'g3',to:'g5',toPort:1},
+      {from:'g4',to:'g6',toPort:0},{from:'g5',to:'g6',toPort:1},
+      {from:'g5',to:'g7',toPort:0},{from:'g3',to:'g7',toPort:1},
+      {from:'g6',to:'g8',toPort:0},{from:'g7',to:'g8',toPort:1}
+    ],
+    allowedTypes:['AND','OR','NOT','XOR','NAND','NOR'],
+    hint:'Work from inputs outward, layer by layer.'
+  }
+];
+
+// XNOR is actually implemented as NOT(XOR) but we define it for level 19
+// We'll treat 'XNOR' as a valid gate type
+function evalGateEx(type, a, b) {
+  if (type === 'XNOR') return ((a ^ b) ^ 1) & 1;
+  return evalGate(type, a, b);
+}
+const ALL_GATE_TYPES = ['AND','OR','NOT','XOR','NAND','NOR','XNOR'];
+const GATE_COLORS_EX = Object.assign({}, GATE_COLORS, {XNOR:'#ff80e0'});
+
+
+// ────────────────────────────────────────
+// 5. GAME STATE
+// ────────────────────────────────────────
+const Game = {
+  level: null,       // current level data
+  inputVals: {},     // {A:0, B:1, ...}
+  gates: [],         // [{id, type, x, y, inputs:[val,val], output:val}]
+  wires: [],         // [{from:'A'|'gX', to:'gX', toPort:0|1}]
+  moves: 0,
+  solved: false,
+  hintUsed: false,
+
+  // Canvas interaction state
+  dragging: null,   // {fromId, fromPort:'out'}
+  mouseX: 0, mouseY: 0,
+
+  init(levelData) {
+    this.level = levelData;
+    this.inputVals = {};
+    const names = ['A','B','C','D'];
+    for (let i=0; i<levelData.inputs; i++) this.inputVals[names[i]] = 0;
+    this.gates = levelData.gates.map(g => ({
+      id: g.id, type: g.type, x: g.x, y: g.y,
+      inputs: [0,0], output: 0
+    }));
+    this.wires = [];
+    this.moves = 0;
+    this.solved = false;
+    this.hintUsed = false;
+    this.dragging = null;
+    this.evaluate();
+  },
+
+  evaluate() {
+    // Topological evaluation of the circuit
+    // Build adjacency: for each gate, what feeds its inputs?
+    const gateMap = {};
+    for (const g of this.gates) gateMap[g.id] = g;
+
+    // Reset gate inputs
+    for (const g of this.gates) g.inputs = [0, 0];
+
+    // Feed values through wires
+    const getVal = (id) => {
+      if (this.inputVals.hasOwnProperty(id)) return this.inputVals[id];
+      const g = gateMap[id];
+      return g ? g.output : 0;
+    };
+
+    // Evaluate in order (assumes gates listed in topological order per level)
+    // Multiple passes to handle dependencies
+    for (let pass = 0; pass < this.gates.length + 1; pass++) {
+      for (const g of this.gates) {
+        // Find wires feeding this gate
+        const w0 = this.wires.find(w => w.to === g.id && w.toPort === 0);
+        const w1 = this.wires.find(w => w.to === g.id && w.toPort === 1);
+        g.inputs[0] = w0 ? getVal(w0.from) : 0;
+        g.inputs[1] = w1 ? getVal(w1.from) : 0;
+        g.output = evalGateEx(g.type, g.inputs[0], g.inputs[1]);
+      }
+    }
+
+    // Find output: last gate or gate with no wire leading to any other gate
+    const outputGate = this.getOutputGate();
+    const outputVal = outputGate ? outputGate.output : 0;
+    return outputVal;
+  },
+
+  getOutputGate() {
+    // The "output" is whichever gate's output is not fed into another gate
+    // (or the last gate in the list if ambiguous)
+    const fed = new Set(this.wires.map(w => w.from));
+    // Find a gate NOT in fed (its output goes to the final output)
+    for (let i = this.gates.length - 1; i >= 0; i--) {
+      if (!fed.has(this.gates[i].id)) return this.gates[i];
+    }
+    return this.gates[this.gates.length - 1];
+  },
+
+  getOutput() {
+    const g = this.getOutputGate();
+    return g ? g.output : 0;
+  },
+
+  toggleInput(name) {
+    this.inputVals[name] ^= 1;
+    this.moves++;
+    this.evaluate();
+    Audio.playToggle();
+  },
+
+  cycleGateType(gateId) {
+    const g = this.gates.find(x => x.id === gateId);
+    if (!g) return;
+    const allowed = this.level.allowedTypes;
+    const idx = allowed.indexOf(g.type);
+    g.type = allowed[(idx + 1) % allowed.length];
+    this.moves++;
+    this.evaluate();
+    Audio.playChange();
+  },
+
+  addWire(from, to, toPort) {
+    // Remove existing wire on same input port
+    this.wires = this.wires.filter(w => !(w.to === to && w.toPort === toPort));
+    this.wires.push({from, to, toPort});
+    this.moves++;
+    this.evaluate();
+    Audio.playConnect();
+  },
+
+  removeWire(from, to, toPort) {
+    this.wires = this.wires.filter(w => !(w.from===from && w.to===to && w.toPort===toPort));
+    this.moves++;
+    this.evaluate();
+    Audio.playDisconnect();
+  },
+
+  checkSolved() {
+    if (this.solved) return false;
+    const out = this.getOutput();
+    if (out === this.level.target) {
+      this.solved = true;
+      return true;
+    }
+    return false;
+  },
+
+  applyHint() {
+    // Show the solution wires + types for 2 seconds
+    this.hintUsed = true;
+    return this.level.solution;
+  },
+
+  reset() {
+    this.init(this.level);
+  }
+};
+
+
+// ────────────────────────────────────────
+// 6. CANVAS RENDERER
+// ────────────────────────────────────────
+const Renderer = (() => {
+  let canvas, ctx;
+  let W, H;
+  let animFrame = 0;
+  let hintWires = null;
+  let hintTimer = 0;
+  let pulseT = 0;
+
+  // Layout constants (in pixels, computed from W/H)
+  const PAD = 0.04; // fraction of W/H as padding
+
+  function init() {
+    canvas = document.getElementById('game-canvas');
+    ctx = canvas.getContext('2d');
+    resize();
+    window.addEventListener('resize', resize);
+
+    canvas.addEventListener('mousedown', onMouseDown);
+    canvas.addEventListener('mousemove', onMouseMove);
+    canvas.addEventListener('mouseup', onMouseUp);
+    canvas.addEventListener('contextmenu', onRightClick);
+    canvas.addEventListener('click', onClick);
+  }
+
+  function resize() {
+    const wrap = document.getElementById('canvas-wrap');
+    W = canvas.width  = wrap.clientWidth;
+    H = canvas.height = wrap.clientHeight - 0; // minus hud height handled by css margin
+  }
+
+  // Convert relative (0–1) gate position to canvas pixel
+  function gx(rx) { return rx * W; }
+  function gy(ry) { return ry * H; }
+
+  // Gate dimensions
+  const GW = () => Math.max(56, Math.min(80, W * 0.1));
+  const GH = () => Math.max(36, Math.min(52, H * 0.08));
+
+  // Port positions
+  function getOutputPort(g) {
+    return { x: gx(g.x) + GW()/2, y: gy(g.y) };
+  }
+  function getInputPort(g, port) {
+    const gw = GW(), gh = GH();
+    const cx = gx(g.x) - gw/2;
+    const cy = gy(g.y) - gh/2;
+    const numInputs = (g.type === 'NOT') ? 1 : 2;
+    if (numInputs === 1) return { x: cx, y: gy(g.y) };
+    return { x: cx, y: port === 0 ? cy + gh*0.3 : cy + gh*0.7 };
+  }
+
+  function getInputPinPos(name) {
+    // Input pins are in sidebar-left; we compute their canvas-space positions
+    // by finding the pin DOM elements relative to canvas
+    const pin = document.querySelector(`[data-pin="${name}"]`);
+    if (!pin) return {x: 10, y: H/2};
+    const rect = pin.getBoundingClientRect();
+    const cRect = canvas.getBoundingClientRect();
+    return { x: 8, y: rect.top + rect.height/2 - cRect.top };
+  }
+
+  function hitTestGate(mx, my) {
+    const gw = GW()/2, gh = GH()/2;
+    for (const g of Game.gates) {
+      const cx = gx(g.x), cy = gy(g.y);
+      if (mx > cx-gw && mx < cx+gw && my > cy-gh && my < cy+gh) return g;
+    }
+    return null;
+  }
+
+  function hitTestOutputPort(mx, my) {
+    const R = 10;
+    for (const g of Game.gates) {
+      const p = getOutputPort(g);
+      if (Math.hypot(mx-p.x, my-p.y) < R) return {gateId: g.id, port:'out'};
+    }
+    return null;
+  }
+
+  function hitTestInputPort(mx, my) {
+    const R = 12;
+    for (const g of Game.gates) {
+      const numInputs = (g.type === 'NOT') ? 1 : 2;
+      for (let p=0; p<numInputs; p++) {
+        const pos = getInputPort(g, p);
+        if (Math.hypot(mx-pos.x, my-pos.y) < R) return {gateId: g.id, port:p};
+      }
+    }
+    return null;
+  }
+
+  function onRightClick(e) {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const g = hitTestGate(mx, my);
+    if (g) Game.cycleGateType(g.id);
+  }
+
+  let dragStart = null;
+
+  function onMouseDown(e) {
+    if (e.button !== 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    const outHit = hitTestOutputPort(mx, my);
+    if (outHit) {
+      Game.dragging = {fromId: outHit.gateId, fromPort:'out', x:mx, y:my};
+      dragStart = {x:mx, y:my};
+      return;
+    }
+
+    const inHit = hitTestInputPort(mx, my);
+    if (inHit) {
+      // Find existing wire connected here and start dragging it back
+      const existing = Game.wires.find(w => w.to===inHit.gateId && w.toPort===inHit.port);
+      if (existing) {
+        Game.removeWire(existing.from, existing.to, existing.toPort);
+        Game.dragging = {fromId: existing.from, fromPort:'out', x:mx, y:my};
+        dragStart = {x:mx, y:my};
+      }
+    }
+  }
+
+  function onMouseMove(e) {
+    const rect = canvas.getBoundingClientRect();
+    Game.mouseX = e.clientX - rect.left;
+    Game.mouseY = e.clientY - rect.top;
+    if (Game.dragging) {
+      Game.dragging.x = Game.mouseX;
+      Game.dragging.y = Game.mouseY;
+    }
+  }
+
+  function onMouseUp(e) {
+    if (!Game.dragging) return;
+    const mx = Game.mouseX, my = Game.mouseY;
+    const inHit = hitTestInputPort(mx, my);
+    if (inHit) {
+      // Don't allow connecting gate to itself
+      if (inHit.gateId !== Game.dragging.fromId) {
+        Game.addWire(Game.dragging.fromId, inHit.gateId, inHit.port);
+      }
+    }
+    Game.dragging = null;
+    dragStart = null;
+  }
+
+  function onClick(e) {
+    // handled by mousedown/up
+  }
+
+  function showHint(wires) {
+    hintWires = wires;
+    hintTimer = 3000;
+  }
+
+  function drawWire(ax, ay, bx, by, on, alpha=1, pulse=false, dash=false) {
+    const color = on ? `rgba(0,240,255,${alpha})` : `rgba(26,37,64,${alpha})`;
+    const glow  = on ? `rgba(0,240,255,${alpha*0.4})` : 'transparent';
+
+    ctx.save();
+    if (dash) ctx.setLineDash([6,6]);
+    // Glow layer
+    if (on && Settings.get('anim')) {
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 8;
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      // Bezier curve
+      const cpx = (ax + bx) / 2;
+      ctx.bezierCurveTo(cpx, ay, cpx, by, bx, by);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    // Wire
+    ctx.strokeStyle = color;
+    ctx.lineWidth = pulse ? 2.5 : 2;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    const cpx = (ax + bx) / 2;
+    ctx.bezierCurveTo(cpx, ay, cpx, by, bx, by);
+    ctx.stroke();
+
+    // Pulse dot animation
+    if (on && Settings.get('anim') && pulse) {
+      const t = (pulseT * 0.001) % 1;
+      // Bezier point
+      const tt = t;
+      const mt = 1 - tt;
+      const px = mt*mt*mt*ax + 3*mt*mt*tt*cpx + 3*mt*tt*tt*cpx + tt*tt*tt*bx;
+      const py = mt*mt*mt*ay + 3*mt*mt*tt*ay  + 3*mt*tt*tt*by  + tt*tt*tt*by;
+      ctx.fillStyle = `rgba(0,240,255,${alpha*0.9})`;
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI*2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+
+  function drawGate(g) {
+    const gw = GW(), gh = GH();
+    const cx = gx(g.x), cy = gy(g.y);
+    const color = GATE_COLORS_EX[g.type] || '#4080ff';
+    const on = g.output === 1;
+    const borderColor = on ? color : '#1a2040';
+    const alpha = on ? 1 : 0.5;
+
+    ctx.save();
+
+    // Gate body
+    ctx.fillStyle = '#0d1020';
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = on ? 2 : 1;
+    if (on) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16;
+    }
+    // Hexagonal gate shape
+    const hw = gw/2, hh = gh/2;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + 6, cy - hh);
+    ctx.lineTo(cx + hw - 6, cy - hh);
+    ctx.lineTo(cx + hw, cy);
+    ctx.lineTo(cx + hw - 6, cy + hh);
+    ctx.lineTo(cx - hw + 6, cy + hh);
+    ctx.lineTo(cx - hw, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Gate label
+    ctx.fillStyle = on ? color : '#4a5880';
+    ctx.font = `bold ${Math.max(10, gw*0.2)}px 'Orbitron', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(g.type, cx, cy);
+
+    // Input ports
+    const numIn = (g.type === 'NOT') ? 1 : 2;
+    for (let p=0; p<numIn; p++) {
+      const pos = getInputPort(g, p);
+      const wireIn = Game.wires.find(w => w.to===g.id && w.toPort===p);
+      const portOn = wireIn ? (wireIn.from.length===1 ? Game.inputVals[wireIn.from] : (Game.gates.find(x=>x.id===wireIn.from)||{output:0}).output) : 0;
+      ctx.fillStyle = portOn ? '#00f0ff' : '#1a2540';
+      ctx.strokeStyle = portOn ? '#00f0ff' : '#2a3060';
+      if (portOn) { ctx.shadowColor='#00f0ff'; ctx.shadowBlur=6; }
+      ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, 5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur=0;
+    }
+
+    // Output port
+    const outp = getOutputPort(g);
+    ctx.fillStyle = on ? '#00f0ff' : '#1a2540';
+    ctx.strokeStyle = on ? '#00f0ff' : '#2a3060';
+    if (on) { ctx.shadowColor='#00f0ff'; ctx.shadowBlur=8; }
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(outp.x, outp.y, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur=0;
+
+    ctx.restore();
+  }
+
+  function drawConnectedWires() {
+    for (const w of Game.wires) {
+      // Find source position
+      let ax, ay;
+      if (Game.inputVals.hasOwnProperty(w.from)) {
+        const pos = getInputPinPos(w.from);
+        ax = pos.x + 8; ay = pos.y;
+      } else {
+        const sg = Game.gates.find(g => g.id === w.from);
+        if (!sg) continue;
+        const p = getOutputPort(sg);
+        ax = p.x; ay = p.y;
+      }
+      // Find dest input port
+      const dg = Game.gates.find(g => g.id === w.to);
+      if (!dg) continue;
+      const dp = getInputPort(dg, w.toPort);
+
+      // Determine if wire is carrying 1
+      let val;
+      if (Game.inputVals.hasOwnProperty(w.from)) val = Game.inputVals[w.from];
+      else val = (Game.gates.find(g=>g.id===w.from)||{output:0}).output;
+
+      drawWire(ax, ay, dp.x, dp.y, val===1, 1, true);
+    }
+  }
+
+  function drawHintWires() {
+    if (!hintWires) return;
+    for (const w of hintWires) {
+      let ax, ay;
+      if (Game.inputVals.hasOwnProperty(w.from)) {
+        const pos = getInputPinPos(w.from);
+        ax = pos.x + 8; ay = pos.y;
+      } else {
+        const sg = Game.gates.find(g => g.id === w.from);
+        if (!sg) continue;
+        const p = getOutputPort(sg);
+        ax = p.x; ay = p.y;
+      }
+      const dg = Game.gates.find(g => g.id === w.to);
+      if (!dg) continue;
+      const dp = getInputPort(dg, w.toPort);
+      drawWire(ax, ay, dp.x, dp.y, true, 0.4, false, true);
+    }
+  }
+
+  function drawDragWire() {
+    if (!Game.dragging) return;
+    let ax, ay;
+    const d = Game.dragging;
+    if (Game.inputVals.hasOwnProperty(d.fromId)) {
+      const pos = getInputPinPos(d.fromId);
+      ax = pos.x + 8; ay = pos.y;
+    } else {
+      const sg = Game.gates.find(g => g.id === d.fromId);
+      if (!sg) return;
+      const p = getOutputPort(sg);
+      ax = p.x; ay = p.y;
+    }
+    ctx.save();
+    ctx.setLineDash([5,5]);
+    ctx.strokeStyle = 'rgba(0,240,255,0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    const cpx = (ax + d.x)/2;
+    ctx.bezierCurveTo(cpx, ay, cpx, d.y, d.x, d.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGrid() {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(26,32,64,0.4)';
+    ctx.lineWidth = 0.5;
+    const step = 40;
+    for (let x=0; x<W; x+=step) {
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke();
+    }
+    for (let y=0; y<H; y+=step) {
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawOutputLine() {
+    const outGate = Game.getOutputGate();
+    if (!outGate) return;
+    const p = getOutputPort(outGate);
+    const endX = W - 10;
+    const on = outGate.output === 1;
+    drawWire(p.x, p.y, endX, H/2, on, 1, on);
+
+    // Output label
+    ctx.save();
+    ctx.fillStyle = on ? '#00f0ff' : '#1a2540';
+    ctx.font = "bold 11px 'Orbitron', monospace";
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    if (on) { ctx.shadowColor='#00f0ff'; ctx.shadowBlur=10; }
+    ctx.fillText('OUT', W-4, H/2 - 12);
+    ctx.shadowBlur=0;
+    ctx.restore();
+  }
+
+  let lastTime = 0;
+  function frame(ts) {
+    const dt = ts - lastTime; lastTime = ts;
+    pulseT += dt;
+
+    if (hintTimer > 0) {
+      hintTimer -= dt;
+      if (hintTimer <= 0) hintWires = null;
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    drawGrid();
+
+    // Input-to-gate loose wires (faint lines showing possible connections)
+    drawConnectedWires();
+    drawHintWires();
+
+    for (const g of Game.gates) drawGate(g);
+    drawOutputLine();
+    drawDragWire();
+
+    requestAnimationFrame(frame);
+  }
+
+  function start() { requestAnimationFrame(frame); }
+
+  return { init, start, resize, showHint };
+})();
+
+
+// ────────────────────────────────────────
+// 7. PARTICLES (background effect)
+// ────────────────────────────────────────
+const Particles = (() => {
+  let canvas, ctx, W, H;
+  const pts = [];
+
+  function init() {
+    canvas = document.getElementById('particles');
+    ctx = canvas.getContext('2d');
+    resize();
+    window.addEventListener('resize', resize);
+    for (let i=0; i<60; i++) spawn();
+    requestAnimationFrame(frame);
+  }
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function spawn() {
+    pts.push({
+      x: Math.random()*W, y: Math.random()*H,
+      vx: (Math.random()-0.5)*0.3,
+      vy: -Math.random()*0.4 - 0.1,
+      r: Math.random()*1.5+0.3,
+      alpha: Math.random()*0.5+0.1,
+      life: 1
+    });
+  }
+
+  function frame() {
+    ctx.clearRect(0,0,W,H);
+    for (let i=pts.length-1; i>=0; i--) {
+      const p = pts[i];
+      p.x += p.vx; p.y += p.vy; p.life -= 0.002;
+      if (p.life <= 0 || p.y < -5) { pts.splice(i,1); spawn(); continue; }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(0,200,255,${p.alpha*p.life})`;
+      ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  return { init };
+})();
+
+
+// ────────────────────────────────────────
+// 8. UI CONTROLLER
+// ────────────────────────────────────────
+const UI = (() => {
+  let currentScreen = 'menu';
+  let prevScreen = 'menu';
+  let currentLevel = 1;
+
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+    document.getElementById('screen-'+id).classList.remove('hidden');
+    currentScreen = id;
+  }
+
+  function buildInputPins() {
+    const cont = document.getElementById('input-pins');
+    cont.innerHTML = '';
+    const names = ['A','B','C','D'];
+    for (let i=0; i<Game.level.inputs; i++) {
+      const name = names[i];
+      const pin = document.createElement('div');
+      pin.className = 'input-pin';
+      pin.dataset.pin = name;
+      pin.innerHTML = `<div class="pin-label">${name}</div><div class="pin-val" id="pin-val-${name}">0</div><div class="pin-dot" id="pin-dot-${name}"></div>`;
+      pin.addEventListener('click', () => {
+        Game.toggleInput(name);
+        updateHUD();
+      });
+      cont.appendChild(pin);
+    }
+  }
+
+  function updateInputPins() {
+    const names = ['A','B','C','D'];
+    for (let i=0; i<Game.level.inputs; i++) {
+      const name = names[i];
+      const val = Game.inputVals[name];
+      const pin = document.querySelector(`[data-pin="${name}"]`);
+      if (!pin) continue;
+      pin.classList.toggle('on', val===1);
+      document.getElementById('pin-val-'+name).textContent = val;
+    }
+  }
+
+  function updateOutput() {
+    const val = Game.getOutput();
+    const disp = document.getElementById('output-display');
+    const valEl = document.getElementById('output-val');
+    valEl.textContent = val;
+    disp.classList.toggle('on', val===1);
+    disp.classList.toggle('off-needed', val===0 && Game.level.target===1);
+    document.getElementById('target-val').textContent = Game.level.target;
+  }
+
+  function buildTruthTable() {
+    const wrap = document.getElementById('truth-wrap');
+    const lvl = Game.level;
+    if (lvl.inputs > 2) { wrap.innerHTML=''; return; } // too many rows for small panel
+    const names = ['A','B','C','D'].slice(0, lvl.inputs);
+
+    // Generate all combos
+    const rows = [];
+    const total = 1 << lvl.inputs;
+    for (let mask=0; mask<total; mask++) {
+      const row = {};
+      names.forEach((n,i) => { row[n] = (mask >> (lvl.inputs-1-i)) & 1; });
+      rows.push(row);
+    }
+
+    let html = `<div class="truth-title">TRUTH TABLE</div>`;
+    html += `<table class="truth-table"><tr>`;
+    names.forEach(n => { html += `<th>${n}</th>`; });
+    html += `<th>OUT</th></tr>`;
+
+    for (const row of rows) {
+      // Quick-evaluate solution
+      const savedInputs = Object.assign({}, Game.inputVals);
+      names.forEach(n => Game.inputVals[n] = row[n]);
+      // Apply solution wires temporarily to get correct output
+      const sol = lvl.solution;
+      const solWires = Game.wires;
+      Game.wires = sol;
+      const out = Game.evaluate();
+      const outVal = Game.getOutput();
+      Game.wires = solWires;
+      Object.assign(Game.inputVals, savedInputs);
+      Game.evaluate();
+
+      const isCurrent = names.every(n => row[n] === Game.inputVals[n]);
+      html += `<tr class="${isCurrent?'active-row':''}">`;
+      names.forEach(n => { html += `<td>${row[n]}</td>`; });
+      html += `<td>${outVal}</td></tr>`;
+    }
+    html += '</table>';
+    wrap.innerHTML = html;
+  }
+
+  function updateHUD() {
+    document.getElementById('hud-level').textContent = `LVL ${String(currentLevel).padStart(2,'0')}`;
+    document.getElementById('hud-moves-val').textContent = Game.moves;
+    updateInputPins();
+    updateOutput();
+    buildTruthTable();
+
+    if (Game.checkSolved() && !document.getElementById('overlay-complete').classList.contains('visible')) {
+      onSolved();
+    }
+  }
+
+  function onSolved() {
+    Progress.complete(currentLevel, Game.moves);
+    Audio.playSolve();
+    setTimeout(() => {
+      document.getElementById('overlay-complete').classList.add('visible');
+      document.getElementById('complete-moves-txt').textContent =
+        `COMPLETED IN ${Game.moves} MOVE${Game.moves!==1?'S':''}`;
+    }, 400);
+    buildLevelsGrid();
+  }
+
+  function loadLevel(id) {
+    if (!Progress.isUnlocked(id)) { Audio.playWrong(); return; }
+    currentLevel = id;
+    const data = LEVELS.find(l => l.id === id);
+    Game.init(data);
+    buildInputPins();
+    updateHUD();
+    document.getElementById('overlay-complete').classList.remove('visible');
+    document.getElementById('overlay-pause').classList.remove('visible');
+    show('game');
+    Audio.init();
+    Audio.startMusic();
+    setTimeout(()=>Renderer.resize(), 50);
+  }
+
+  function buildLevelsGrid() {
+    const grid = document.getElementById('levels-grid');
+    grid.innerHTML = '';
+    for (const lvl of LEVELS) {
+      const card = document.createElement('div');
+      card.className = 'level-card' +
+        (Progress.isCompleted(lvl.id) ? ' completed' : '') +
+        (!Progress.isUnlocked(lvl.id) ? ' locked' : '');
+      const diff = lvl.id <= 4 ? 'EASY' : lvl.id <= 10 ? 'MED' : lvl.id <= 16 ? 'HARD' : 'EXPERT';
+      card.innerHTML = `<div class="level-num">${String(lvl.id).padStart(2,'0')}</div><div class="level-diff">${diff}</div>`;
+      card.addEventListener('click', () => {
+        if (!Progress.isUnlocked(lvl.id)) { Audio.playWrong(); return; }
+        Audio.playNav();
+        loadLevel(lvl.id);
+      });
+      grid.appendChild(card);
+    }
+  }
+
+  function bindSettingsUI() {
+    const sfxEl = document.getElementById('set-sfx');
+    const musicEl = document.getElementById('set-music');
+    const volEl = document.getElementById('set-volume');
+    const scanEl = document.getElementById('set-scanlines');
+    const animEl = document.getElementById('set-anim');
+
+    sfxEl.checked = Settings.get('sfx');
+    musicEl.checked = Settings.get('music');
+    volEl.value = Settings.get('volume');
+    scanEl.checked = Settings.get('scanlines');
+    animEl.checked = Settings.get('anim');
+    document.getElementById('vol-label').textContent = Settings.get('volume');
+
+    sfxEl.addEventListener('change', () => Settings.set('sfx', sfxEl.checked));
+    musicEl.addEventListener('change', () => { Settings.set('music', musicEl.checked); Audio.updateMusic(); });
+    volEl.addEventListener('input', () => {
+      Settings.set('volume', +volEl.value);
+      document.getElementById('vol-label').textContent = volEl.value;
+    });
+    scanEl.addEventListener('change', () => Settings.set('scanlines', scanEl.checked));
+    animEl.addEventListener('change', () => Settings.set('anim', animEl.checked));
+
+    document.getElementById('btn-reset-progress').addEventListener('click', () => {
+      if (confirm('Reset all progress?')) { Progress.reset(); buildLevelsGrid(); Audio.playWrong(); }
+    });
+  }
+
+  function setupHUD() {
+    // Real-time evaluation loop
+    setInterval(() => {
+      if (currentScreen === 'game' && !Game.solved) {
+        Game.evaluate();
+        updateHUD();
+      }
+    }, 60);
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      document.getElementById('overlay-pause').classList.add('visible');
+      Audio.playClick();
+    });
+    document.getElementById('btn-resume').addEventListener('click', () => {
+      document.getElementById('overlay-pause').classList.remove('visible');
+      Audio.playClick();
+    });
+    document.getElementById('btn-settings-game').addEventListener('click', () => {
+      prevScreen = 'game';
+      show('settings');
+      Audio.playNav();
+    });
+    document.getElementById('btn-menu-pause').addEventListener('click', () => {
+      document.getElementById('overlay-pause').classList.remove('visible');
+      show('menu');
+      updateMenuButtons();
+      Audio.stopMusic();
+      Audio.playNav();
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      Game.reset();
+      buildInputPins();
+      updateHUD();
+      document.getElementById('overlay-complete').classList.remove('visible');
+      Audio.playClick();
+    });
+    document.getElementById('btn-hint').addEventListener('click', () => {
+      const solWires = Game.applyHint();
+      Renderer.showHint(solWires);
+      const banner = document.getElementById('hint-banner');
+      banner.classList.add('visible');
+      setTimeout(() => banner.classList.remove('visible'), 2500);
+      Audio.playChange();
+    });
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      if (currentLevel < 20) {
+        Audio.playNav();
+        loadLevel(currentLevel + 1);
+      } else {
+        // All levels done
+        document.getElementById('overlay-complete').classList.remove('visible');
+        document.getElementById('win-score').textContent =
+          `LEVELS SOLVED: ${Progress.totalCompleted()} / 20`;
+        show('win');
+        Audio.stopMusic();
+      }
+    });
+    document.getElementById('btn-back-complete').addEventListener('click', () => {
+      document.getElementById('overlay-complete').classList.remove('visible');
+      buildLevelsGrid();
+      show('levels');
+      Audio.playNav();
+    });
+  }
+
+  function updateMenuButtons() {
+    const highest = Progress.highestUnlocked();
+    const anyProgress = Progress.totalCompleted() > 0;
+    document.getElementById('btn-continue').style.display = anyProgress ? 'block' : 'none';
+    document.getElementById('btn-continue').dataset.level = highest;
+  }
+
+  function init() {
+    Settings.load();
+    Progress.load();
+    Particles.init();
+    Renderer.init();
+    Renderer.start();
+    buildSettingsUI_bind();
+    bindSettingsUI();
+    setupHUD();
+    buildLevelsGrid();
+    updateMenuButtons();
+    bindMenuButtons();
+    bindKeyboard();
+  }
+
+  function buildSettingsUI_bind() {
+    // back from settings goes back to the right screen
+    document.getElementById('btn-back-settings').addEventListener('click', () => {
+      show(prevScreen === 'game' ? 'game' : 'menu');
+      Audio.playNav();
+    });
+  }
+
+  function bindMenuButtons() {
+    document.getElementById('btn-newgame').addEventListener('click', () => {
+      Audio.init(); Audio.playNav();
+      Progress.reset();
+      buildLevelsGrid();
+      updateMenuButtons();
+      loadLevel(1);
+    });
+    document.getElementById('btn-continue').addEventListener('click', () => {
+      Audio.init(); Audio.playNav();
+      const lvl = parseInt(document.getElementById('btn-continue').dataset.level) || 1;
+      loadLevel(lvl);
+    });
+    document.getElementById('btn-levels-menu').addEventListener('click', () => {
+      Audio.init(); Audio.playNav();
+      buildLevelsGrid();
+      show('levels');
+    });
+    document.getElementById('btn-back-levels').addEventListener('click', () => {
+      Audio.playNav();
+      show('menu');
+      updateMenuButtons();
+    });
+    document.getElementById('btn-howto').addEventListener('click', () => {
+      Audio.playNav(); show('howto');
+    });
+    document.getElementById('btn-back-howto').addEventListener('click', () => {
+      Audio.playNav(); show('menu');
+    });
+    document.getElementById('btn-settings-menu').addEventListener('click', () => {
+      prevScreen = 'menu'; Audio.playNav(); show('settings');
+    });
+    document.getElementById('btn-win-menu').addEventListener('click', () => {
+      Audio.playNav(); show('menu'); updateMenuButtons();
+    });
+  }
+
+  function bindKeyboard() {
+    document.addEventListener('keydown', e => {
+      if (currentScreen !== 'game') return;
+      const pause = document.getElementById('overlay-pause');
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        pause.classList.toggle('visible');
+        Audio.playClick();
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        if (!pause.classList.contains('visible')) {
+          Game.reset(); buildInputPins(); updateHUD();
+          document.getElementById('overlay-complete').classList.remove('visible');
+          Audio.playClick();
+        }
+      }
+      if (e.key === 'h' || e.key === 'H') {
+        const solWires = Game.applyHint();
+        Renderer.showHint(solWires);
+        const banner = document.getElementById('hint-banner');
+        banner.classList.add('visible');
+        setTimeout(() => banner.classList.remove('visible'), 2500);
+        Audio.playChange();
+      }
+    });
+  }
+
+  return { init, updateHUD };
+})();
+
+
+// ────────────────────────────────────────
+// 9. BOOT
+// ────────────────────────────────────────
+window.addEventListener('load', () => {
+  UI.init();
+});
+
+// Scanlines visibility control
+const style = document.createElement('style');
+style.textContent = `.no-scanlines body::after { opacity: 0 !important; }`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>
